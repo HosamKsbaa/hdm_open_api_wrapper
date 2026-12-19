@@ -1,59 +1,70 @@
 import 'package:flutter/material.dart';
 import 'package:hdm_open_api_wrapper/hdm_open_api_wrapper.dart';
 
-/// A powerful button widget that manages asynchronous operation states automatically.
+/// A button widget that automatically manages asynchronous request states.
 ///
-/// [ApiButton] handles the entire lifecycle of an async request:
-/// - **Idle**: Shows [idleWidget] (clickable).
-/// - **Loading**: Shows [loadingWidget] (disabled) while [requestFunction] executes.
-/// - **Success**: Shows [successWidget] upon completion.
-/// - **Error**: Shows [errorWidget] (retryable) if an exception occurs.
+/// [ApiButton] handles the full lifecycle of an async action:
+/// - **Idle**: Renders [idleWidget] (or [idleNotReadyWidget] when [isReady] returns `false`).
+/// - **Loading**: Renders [loadingWidget] and blocks duplicate taps while [requestFunction] runs.
+/// - **Success**: Renders [successWidget] and invokes [onSuccess] only if still mounted.
+/// - **Error**: Renders [errorWidget] (tap to retry) if an exception occurs or [responseValidator] returns `false`.
 ///
-/// Typically used for network requests like POST/PUT where visual feedback is required.
+/// All post-`await` state updates and callbacks are guarded with `mounted` so
+/// navigating away mid-request will never trigger `setState() called after dispose()`.
 ///
 /// Example:
 /// ```dart
 /// ApiButton<User>(
 ///   requestFunction: () => api.updateUser(user),
-///   onSuccess: (u) => hdmMsg.showSnackBar(message: 'Updated ${u.name}'),
-///   idleWidget: (style) => ElevatedButton(..., child: Text('Update')),
+///   onSuccess: (u) => hdmMsg.showSnackBar(
+///     title: 'Success',
+///     message: 'Updated ${u.name}',
+///     contentType: ContentType.success,
+///   ),
+///   buttonStyle: ElevatedButton.styleFrom(),
+///   idleWidget: (style) => ElevatedButton(
+///     onPressed: null,
+///     style: style,
+///     child: const Text('Update'),
+///   ),
 /// )
 /// ```
 class ApiButton<T> extends StatefulWidget {
-  /// Function to make the Future request.
+  /// Asynchronous function executed when the user taps the button.
   final Future<T> Function() requestFunction;
 
-  /// Callback for when the request is successful.
+  /// Callback invoked with the response when the request succeeds and passes
+  /// [responseValidator] while this widget is still mounted.
   final void Function(T response) onSuccess;
 
-  /// Function to check if the button is ready to be pressed.
+  /// Predicate determining whether the button is enabled in the idle state.
   final bool Function() isReady;
 
-  /// Function to validate the response (optional).
+  /// Optional predicate to validate a resolved response before declaring success.
   final bool Function(T response)? responseValidator;
 
-  /// Widget to show on success.
+  /// Widget displayed after a successful request.
   final Widget successWidget;
 
-  /// Widget to show while loading.
+  /// Widget displayed while [requestFunction] is in flight.
   final Widget loadingWidget;
 
-  /// Widget to show when an error occurs.
+  /// Widget displayed after a failed request (tapping retries [requestFunction]).
   final Widget errorWidget;
 
-  /// Widget to show when not ready.
+  /// Widget displayed when [isReady] returns `false`.
   final Widget idleNotReadyWidget;
 
-  /// Initial widget before any action (idle state).
+  /// Builder for the clickable idle state widget receiving [buttonStyle].
   final Widget Function(ButtonStyle style) idleWidget;
 
-  /// Optional: Style for the button.
+  /// Base [ButtonStyle] passed to [idleWidget] and default state widgets.
   final ButtonStyle buttonStyle;
 
-  /// Reset functionality - if true, button will reset to idle after 5 seconds on success
+  /// When `true`, allows tapping [successWidget] again to re-run [requestFunction].
   final bool? resetAfterSuccess;
 
-  /// Creates an instance of FutureButton.
+  /// Creates an [ApiButton].
   ApiButton({
     super.key,
     required this.requestFunction,
@@ -75,9 +86,7 @@ class ApiButton<T> extends StatefulWidget {
        idleNotReadyWidget =
            idleNotReadyWidget ?? _defaultIdleNotReady(buttonStyle);
 
-  static bool _defaultIsReady() {
-    return true;
-  }
+  static bool _defaultIsReady() => true;
 
   static Widget _defaultSuccessButton(
     ButtonStyle buttonStyle, [
@@ -147,34 +156,48 @@ class ApiButton<T> extends StatefulWidget {
   State<ApiButton<T>> createState() => _ApiButtonState<T>();
 }
 
-enum FutureButtonState { loading, success, error, idle }
+/// Visual states cycled by [ApiButton].
+enum FutureButtonState {
+  /// A request is currently executing.
+  loading,
+
+  /// The request succeeded and passed validation.
+  success,
+
+  /// The request threw an exception or failed validation.
+  error,
+
+  /// Waiting for user interaction.
+  idle,
+}
 
 class _ApiButtonState<T> extends State<ApiButton<T>> {
   FutureButtonState states = FutureButtonState.idle;
   late T _responseObj;
 
-  void _makeRequest() async {
+  Future<void> _makeRequest() async {
+    if (states == FutureButtonState.loading || !mounted) return;
     setState(() {
       states = FutureButtonState.loading;
     });
 
     try {
-      T response = await widget.requestFunction();
-      if (response.runtimeType != T) {
+      if (T == dynamic) {
         HdmLogger.log(
-          "Warning: Runtime type mismatch. Expected $T, got ${response.runtimeType}",
+          'Warning: ApiButton type parameter is dynamic',
           HdmLoggerMode.warning,
         );
       }
+      final T response = await widget.requestFunction();
+      if (!mounted) return;
 
-      // Check if response is valid (if validator is provided)
-      bool isValid = widget.responseValidator?.call(response) ?? true;
-
+      final isValid = widget.responseValidator?.call(response) ?? true;
       if (isValid) {
         _responseObj = response;
         setState(() {
           states = FutureButtonState.success;
         });
+        if (!mounted) return;
         widget.onSuccess(_responseObj);
       } else {
         setState(() {
@@ -183,11 +206,13 @@ class _ApiButtonState<T> extends State<ApiButton<T>> {
       }
     } on DioException catch (error, stackTrace) {
       HdmLogger.log(error.toString(), HdmLoggerMode.error, stackTrace);
+      if (!mounted) return;
       setState(() {
         states = FutureButtonState.error;
       });
     } catch (e, stackTrace) {
       HdmLogger.log(e.toString(), HdmLoggerMode.error, stackTrace);
+      if (!mounted) return;
       setState(() {
         states = FutureButtonState.error;
       });
@@ -206,7 +231,6 @@ class _ApiButtonState<T> extends State<ApiButton<T>> {
             child: widget.errorWidget,
           );
         case FutureButtonState.success:
-          // If reset is enabled, make success state clickable to retry
           if (widget.resetAfterSuccess == true) {
             return GestureDetector(
               onTap: _makeRequest,
@@ -229,15 +253,20 @@ class _ApiButtonState<T> extends State<ApiButton<T>> {
   }
 }
 
+/// Visual container styled from a [ButtonStyle], useful as a lightweight
+/// custom child inside [ApiButton].
 class ApiButtonItem extends StatelessWidget {
+  /// Optional style used to derive background, foreground, padding, shape, and elevation.
   final ButtonStyle? style;
+
+  /// Content rendered inside the button container.
   final Widget? child;
 
+  /// Creates an [ApiButtonItem].
   const ApiButtonItem({super.key, this.style, required this.child});
 
   @override
   Widget build(BuildContext context) {
-    // Extract styling properties from ButtonStyle
     final backgroundColor = style?.backgroundColor?.resolve({}) ?? Colors.blue;
     final foregroundColor = style?.foregroundColor?.resolve({}) ?? Colors.white;
     final padding =

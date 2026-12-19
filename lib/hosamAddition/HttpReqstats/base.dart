@@ -1,20 +1,45 @@
 import 'package:flutter/material.dart';
 import 'package:skeletonizer/skeletonizer.dart';
-import 'error_logic.dart';
-import 'http_stats.dart'; // Ensure this import is correct
 
+import 'error_logic.dart';
+import 'http_stats.dart';
+
+/// Base stateful widget that executes an async [requestFunction] and renders
+/// builders for idle, loading, success, error (with retry), and empty states.
+///
+/// Prefer the higher-level [ApiSinglePage] and [ApiSingleWidget] loaders for
+/// standard screens and embedded sections.
 class ApiBase<ResponseObj> extends StatefulWidget {
+  /// Executes the underlying asynchronous request.
   final Future<ResponseObj> Function() requestFunction;
+
+  /// Optional external state controller observing lifecycle transitions.
   final HDMHttpRequestsStates<ResponseObj> httpRequestsStates;
+
+  /// Builder displayed when no data has been received yet.
   final Widget Function(BuildContext context) buildIdle;
+
+  /// Builder displayed while waiting for the first response when neither
+  /// [fakeData] nor [idleWidget] is supplied.
   final Widget Function(BuildContext context) buildLoading;
+
+  /// Builder displayed when the request completes with data.
   final Widget Function(BuildContext context, ResponseObj response)
   buildSuccess;
+
+  /// Builder displayed above the retry button when the request throws.
   final Widget Function(BuildContext context) buildError;
+
+  /// Builder displayed for empty-success states.
   final Widget Function(BuildContext context) buildEmptySuccess;
+
+  /// Optional placeholder payload wrapped in [Skeletonizer] while loading.
   final ResponseObj? fakeData;
+
+  /// Optional custom widget shown while loading (mutually exclusive with [fakeData]).
   final Widget? idleWidget;
 
+  /// Creates an [ApiBase] widget.
   ApiBase({
     super.key,
     required this.requestFunction,
@@ -34,7 +59,7 @@ class ApiBase<ResponseObj> extends StatefulWidget {
            httpRequestsStates ?? HDMHttpRequestsStates<ResponseObj>();
 
   @override
-  State<ApiBase> createState() => _ApiBaseState<ResponseObj>();
+  State<ApiBase<ResponseObj>> createState() => _ApiBaseState<ResponseObj>();
 }
 
 class _ApiBaseState<ResponseObj> extends State<ApiBase<ResponseObj>> {
@@ -50,30 +75,26 @@ class _ApiBaseState<ResponseObj> extends State<ApiBase<ResponseObj>> {
     widget.httpRequestsStates.setLoading();
     if (ResponseObj == dynamic) {
       HdmLogger.log(
-        "Warning: ResponseObj is dynamic in ${widget.runtimeType}",
+        'Warning: ResponseObj is dynamic in ${widget.runtimeType}',
         HdmLoggerMode.warning,
       );
     }
     try {
-      var response = await widget.requestFunction();
-      if (response.runtimeType != ResponseObj) {
-        HdmLogger.log(
-          "Warning: Runtime type mismatch. Expected $ResponseObj, got ${response.runtimeType}",
-          HdmLoggerMode.warning,
-        );
-      }
+      final response = await widget.requestFunction();
+      if (!mounted) return response;
 
       widget.httpRequestsStates.setSuccess(response);
       return response;
     } catch (e, stackTrace) {
-      debugPrint("Error in ApiBase: $e");
-      HdmLogger.log(e.toString(), HdmLoggerMode.error, stackTrace);
-      await widget.httpRequestsStates.setErr(e.toString(), stackTrace);
+      if (mounted) {
+        await widget.httpRequestsStates.setErr(e.toString(), stackTrace);
+      } else {
+        HdmLogger.log(e.toString(), HdmLoggerMode.error, stackTrace);
+      }
       rethrow;
     }
   }
 
-  // chalet_reservations_list_response
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<ResponseObj>(
@@ -101,11 +122,14 @@ class _ApiBaseState<ResponseObj> extends State<ApiBase<ResponseObj>> {
               Padding(
                 padding: const EdgeInsets.all(8.0),
                 child: ElevatedButton(
-                  onPressed: () => setState(() {
-                    _future = _makeRequest(); // Retry request
-                  }),
+                  onPressed: () {
+                    if (!mounted) return;
+                    setState(() {
+                      _future = _makeRequest();
+                    });
+                  },
                   child: const Text(
-                    'المحاوله مره اخري',
+                    'المحاولة مرة أخرى',
                     style: TextStyle(fontSize: 16, color: Colors.white),
                   ),
                 ),

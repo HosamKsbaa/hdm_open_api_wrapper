@@ -1,26 +1,28 @@
 import 'package:flutter/material.dart';
+
 import '../base.dart';
 import '../error_logic.dart';
 import '../http_stats.dart';
 
-/// A StatelessWidget that handles API requests and displays different states (idle, loading, success, error, empty success).
+/// Full-page loader that executes [requestFunction] and displays loading,
+/// skeleton, success, retryable error, or empty states automatically.
 class ApiSinglePage<ResponseObj> extends StatelessWidget {
-  /// Function to make the API request.
+  /// Executes the API request for this page.
   final Future<ResponseObj> Function() requestFunction;
 
-  /// State management for HTTP requests.
+  /// State controller tracking the HTTP request lifecycle.
   final HDMHttpRequestsStates<ResponseObj> httpRequestsStates;
 
-  /// Widget builder for success state.
+  /// Builder invoked with the resolved [ResponseObj] on success.
   final Widget Function(BuildContext context, ResponseObj response) child;
 
-  /// Fake data to be used for skeleton loading.
+  /// Optional placeholder object rendered with `Skeletonizer` while loading.
   final ResponseObj? fakeData;
 
-  /// Optional widget to show when the API request is in an idle or initial loading state.
+  /// Optional custom widget rendered while loading (cannot be combined with [fakeData]).
   final Widget? idleWidget;
 
-  /// Creates an instance of ApiSinglePage.
+  /// Creates an [ApiSinglePage] loader.
   ApiSinglePage({
     super.key,
     required this.requestFunction,
@@ -39,11 +41,11 @@ class ApiSinglePage<ResponseObj> extends StatelessWidget {
   Widget build(BuildContext context) {
     if (ResponseObj == dynamic) {
       HdmLogger.log(
-        "Warning: ApiSinglePage ResponseObj is dynamic",
+        'Warning: ApiSinglePage ResponseObj is dynamic',
         HdmLoggerMode.warning,
       );
     }
-    return ApiBase(
+    return ApiBase<ResponseObj>(
       requestFunction: requestFunction,
       httpRequestsStates: httpRequestsStates,
       buildIdle: _buildIdle,
@@ -57,15 +59,7 @@ class ApiSinglePage<ResponseObj> extends StatelessWidget {
   }
 
   Widget _buildIdle(BuildContext context) {
-    return Material(
-      child: Container(
-        color: Colors.white,
-        child: const Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [Center(child: Icon(Icons.error))],
-        ),
-      ),
-    );
+    return const SizedBox.shrink();
   }
 
   Widget _buildLoading(BuildContext context) {
@@ -95,14 +89,14 @@ class ApiSinglePage<ResponseObj> extends StatelessWidget {
   }
 
   Widget _buildError(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(8.0),
+    return const Padding(
+      padding: EdgeInsets.all(8.0),
       child: Column(
         children: [
-          const Center(child: Icon(Icons.error, size: 20, color: Colors.red)),
+          Center(child: Icon(Icons.error, size: 20, color: Colors.red)),
           Text(
             'حدث خطأ ما..',
-            style: const TextStyle(fontSize: 16, color: Colors.red),
+            style: TextStyle(fontSize: 16, color: Colors.red),
           ),
         ],
       ),
@@ -110,27 +104,17 @@ class ApiSinglePage<ResponseObj> extends StatelessWidget {
   }
 
   Widget _buildEmptySuccess(BuildContext context) {
-    return Material(
-      child: Container(
-        color: Colors.white,
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const SizedBox(height: 50),
-              Padding(
-                padding: const EdgeInsets.all(10.0),
-                child: SizedBox(
-                  height: 50,
-                  width: 50,
-                  child: CircularProgressIndicator(
-                    color: Theme.of(context).primaryColor,
-                  ),
-                ),
-              ),
-            ],
+    return const Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.inbox_outlined, size: 40, color: Colors.grey),
+          SizedBox(height: 8),
+          Text(
+            'لا توجد بيانات',
+            style: TextStyle(fontSize: 16, color: Colors.grey),
           ),
-        ),
+        ],
       ),
     );
   }

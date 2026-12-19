@@ -1,31 +1,29 @@
 # HDM Open API Wrapper
 
-**A production-ready Flutter package for streamlined API integration, state management, and user feedback.**
-
-This package wraps `Dio` networking with powerful UI components (`ApiButton`, `ApiInfiniteList`) that automatically handle loading, success, and error states. It also standardizes user feedback via Snackbars and simplifies infinite pagination.
+A production-ready Flutter package that wraps `Dio` networking with lifecycle-safe UI loaders (`ApiButton`, `ApiSinglePage`, `ApiSingleWidget`, `ApiInfiniteList`, `ApiDataTable`), standardized global snackbars (`hdmMsg` / `HdmMsg`), converters, and pluggable logging (`HOAW.setLogger`).
 
 ---
 
-## 🚀 Features
+## Features
 
-*   **Smart State Management**: Widgets that automatically switch between loading, success, and error UIs based on `Future` results.
-*   **Infinite Pagination**: `ApiInfiniteList` handles page fetching, duplicate filtering, and "load more" scrolling logic out of the box.
-*   **Standardized Feedback**: Global access to toast/snackbar notifications via `hdmMsg`.
-*   **Robust Networking**: Built on top of `Dio`, with centralized error handling for standard HTTP codes (401, 500, etc.).
-*   **Developer Friendly**: Type-safe generic components and comprehensive logging.
+- **Lifecycle-Safe Async Buttons (`ApiButton`)**: Automatically manages `idle`, `idleNotReady`, `loading`, `success`, and retryable `error` states, prevents duplicate taps while loading, and guards all post-`await` `setState` and `onSuccess` calls with `mounted`.
+- **Single-Request Loaders (`ApiSinglePage`, `ApiSingleWidget`, `ApiBase`)**: Built-in loading, `Skeletonizer` shimmer (`fakeData`), empty, and retryable error states.
+- **Infinite Pagination (`ApiInfiniteList` + `LoadMore`)**: Stores accumulated pages inside `State` (so parent rebuilds never wipe data), extracts each page once, supports `initialPageNumber`, custom `emptyWidget` / `errorWidget`, and safely handles unmounted responses.
+- **Paginated Data Table (`ApiDataTable`)**: Dual table (`DataTable2`) and card view modes with local sorting, filtering, safe copying of unmodifiable response lists, and `ScaffoldMessenger.maybeOf` error handling.
+- **Context-Free Snackbars (`hdmMsg` / `HdmMsg`)**: Global floating snackbars via `awesome_snackbar_content` and `HOAW.scaffoldMessengerKey`.
+- **Safe Logging (`HdmLogger`)**: Route diagnostics to Talker, Crashlytics, or your own logger via `HOAW.setLogger` — safely falls back to `debugPrint` if uninitialized (never crashes).
+- **Formatting & Sound Helpers**: `Converters` (currency/date formatting) and `SoundsController`.
 
 ---
 
-## 📦 Installation
-
-Add this to your `pubspec.yaml`:
+## Installation
 
 ```yaml
 dependencies:
-  hdm_open_api_wrapper: ^0.1.7
+  hdm_open_api_wrapper: ^0.2.0
 ```
 
-Then import it:
+Import everything through the single public barrel file:
 
 ```dart
 import 'package:hdm_open_api_wrapper/hdm_open_api_wrapper.dart';
@@ -33,108 +31,124 @@ import 'package:hdm_open_api_wrapper/hdm_open_api_wrapper.dart';
 
 ---
 
-## 🛠 Usage Guide
+## Quick Start
 
-### 1. Initialization
-Call `HOAW.setLogger` early in your `main.dart` to route package logs to your preferred logging solution (or just print them). Initialize your `RestClient` (API wrapper) strategies here as well.
+### 1. Initialize in `main.dart`
 
 ```dart
 void main() {
-  // Optional: Connect package logs to your Logger
+  // Optional: forward package logs to your preferred logger.
   HOAW.setLogger((message, mode, trace) {
-    print("[$mode] $message");
-    if (trace != null) print(trace);
+    debugPrint('[${mode.name}] $message');
+    if (trace != null) debugPrint('$trace');
   });
-  
-  runApp(MyApp());
+
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      scaffoldMessengerKey: HOAW.scaffoldMessengerKey,
+      home: const HomePage(),
+    );
+  }
 }
 ```
 
-### 2. ApiButton (Async Actions)
-Use `ApiButton` for any action that requires a network request (POST/PUT/DELETE). It handles the `isLoading` state, disables the button, and shows success/error feedback automatically.
+### 2. `ApiButton` (Async Actions)
 
 ```dart
-ApiButton<UserResponse>(
-  // 1. The async function to execute
-  requestFunction: () => restClient.createUser(userRequest),
-  
-  // 2. Callback on success
-  onSuccess: (response) {
+ApiButton<User>(
+  requestFunction: () => api.createUser(request),
+  responseValidator: (user) => user.id.isNotEmpty,
+  onSuccess: (user) {
     hdmMsg.showSnackBar(
       title: 'Success',
-      message: 'User ${response.name} created!',
+      message: 'Created ${user.name}',
       contentType: ContentType.success,
     );
-    // Optional: Navigate away
-    Navigator.pop(context);
   },
-  
-  // 3. (Optional) Custom Validator
-  responseValidator: (response) => response.id != null,
-  
-  // 4. Styling
-  buttonStyle: ElevatedButton.styleFrom(minimumSize: Size(double.infinity, 50)),
-  
-  // 5. Idle Widget Builder
+  buttonStyle: ElevatedButton.styleFrom(
+    minimumSize: const Size(double.infinity, 48),
+  ),
   idleWidget: (style) => ElevatedButton(
-    onPressed: null, // ApiButton handles the tap
+    onPressed: null, // Handled internally by ApiButton
     style: style,
-    child: Text('Create Account'),
+    child: const Text('Create Account'),
   ),
 )
 ```
 
-### 3. ApiInfiniteList (Pagination)
-Render paginated lists effortlessly.
+### 3. `ApiSinglePage` / `ApiSingleWidget`
 
 ```dart
-ApiInfiniteList<PaginatedResponse, User>(
-  // 1. Fetch function (page is 1-based)
-  requestFunction: (page, size) => restClient.getUsers(page, size),
-  
-  // 2. Extract List<T> from ResponseObj
-  extractTheLIst: (response) => response.data ?? [],
-  
-  // 3. Stop condition
-  isFinished: (users) => users.length < 20,
-  
-  // 4. Item Builder
-  listViewBuilder: (context, users) {
-    return ListView.builder(
-      itemCount: users.length,
-      itemBuilder: (context, index) => UserTile(user: users[index]),
-    );
-  },
+ApiSinglePage<UserProfile>(
+  requestFunction: () => api.fetchProfile(),
+  fakeData: UserProfile.fake(), // Optional Skeletonizer placeholder
+  child: (context, profile) => Text(profile.name),
 )
 ```
 
-### 4. Direct Feedback (Snackbars)
-Use `hdmMsg` anywhere in your app (no context needed if setup correctly, otherwise usage inside widgets is safe).
+Use `ApiSingleWidget` for compact inline sections inside an existing page.
+
+### 4. `ApiInfiniteList` (Pagination)
+
+```dart
+ApiInfiniteList<PaginatedUsers, User>(
+  requestFunction: (page, size) => api.fetchUsers(page: page, size: size),
+  extractTheLIst: (response) => response.items,
+  isFinished: (items) => items.length < 20,
+  emptyWidget: const Center(child: Text('No users found')),
+  listViewBuilder: (context, users) => ListView.builder(
+    itemCount: users.length,
+    itemBuilder: (context, index) => ListTile(title: Text(users[index].name)),
+  ),
+)
+```
+
+### 5. `ApiDataTable`
+
+Requires `ScreenUtilInit` above it in the widget tree:
+
+```dart
+ApiDataTable<PaginatedUsers, User>(
+  columns: const [
+    ApiDataColumn(label: Text('Name')),
+    ApiDataColumn(label: Text('Email')),
+  ],
+  fakeData: PaginatedUsers.fake(),
+  requestFunction: (page, size) => api.fetchUsers(page: page, size: size),
+  extractTheList: (res) => res.items,
+  isFinished: (items) => items.length < 20,
+  rowBuilder: (user) => DataRow(cells: [
+    DataCell(Text(user.name)),
+    DataCell(Text(user.email)),
+  ]),
+)
+```
+
+### 6. Global Snackbars (`hdmMsg` / `HdmMsg`)
 
 ```dart
 hdmMsg.showSnackBar(
-  title: 'Alert',
-  message: 'Something went wrong!',
-  contentType: ContentType.failure, // success, warning, failure, help
+  title: 'Saved',
+  message: 'Your changes have been applied.',
+  contentType: ContentType.success, // success, warning, failure, help
 );
 ```
 
 ---
 
-## 🤖 Instructions for AI Assistants (ChatGPT/Copilot)
+## Usage Rules
 
-**Use these rules when generating code for this project:**
-
-1.  **Always use `hdmMsg`**: Never use `ScaffoldMessenger.of(context)` directly. Use `hdmMsg.showSnackBar(...)`.
-2.  **Input Sanitation**: Ensure `ApiButton`'s `requestFunction` returns a `Future`.
-3.  **Pagination**: When asked for a list view, prefer `ApiInfiniteList` over standard `ListView.builder` if the data is paginated from an API.
-4.  **Error Handling**: Do not manually wrap `ApiButton` calls in `try/catch`. The widget handles exceptions and logs them via `HdmLogger`.
-5.  **Imports**: Always use the main barrel file: 
-    `import 'package:hdm_open_api_wrapper/hdm_open_api_wrapper.dart';`
-6.  **Naming**: Reference widgets by their correct class names:
-    *   `ApiButton` (not `FutureButton`)
-    *   `ApiInfiniteList` (not `PageWithMore`)
-    *   `hdmMsg` (not `hdmMsg`)
+1. Always import from the barrel file:
+   `import 'package:hdm_open_api_wrapper/hdm_open_api_wrapper.dart';`
+2. Attach `HOAW.scaffoldMessengerKey` to `MaterialApp.scaffoldMessengerKey` to enable `hdmMsg` / `HdmMsg`.
+3. Prefer `hdmMsg` for new code (`HdmMsg` is kept as an identical backward-compatible alias).
 
 ---
 

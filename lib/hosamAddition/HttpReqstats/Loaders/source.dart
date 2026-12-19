@@ -108,7 +108,7 @@ class _LoadMoreState extends State<LoadMore> {
         return listView;
       }
 
-      delegate.children.add(_buildLoadMoreView());
+      final updatedChildren = [...delegate.children, _buildLoadMoreView()];
       return ListView(
         addAutomaticKeepAlives: delegate.addAutomaticKeepAlives,
         addRepaintBoundaries: delegate.addRepaintBoundaries,
@@ -125,7 +125,7 @@ class _LoadMoreState extends State<LoadMore> {
         addSemanticIndexes: delegate.addSemanticIndexes,
         dragStartBehavior: listView.dragStartBehavior,
         semanticChildCount: listView.semanticChildCount,
-        children: delegate.children,
+        children: updatedChildren,
       );
     }
     return listView;
@@ -133,10 +133,6 @@ class _LoadMoreState extends State<LoadMore> {
 
   Widget _buildSliverList(SliverList list) {
     final delegate = list.delegate;
-
-    if (delegate is SliverChildListDelegate) {
-      return SliverList(delegate: delegate);
-    }
 
     if (delegate is SliverChildBuilderDelegate) {
       if (!widget.whenEmptyLoad && delegate.estimatedChildCount == 0) {
@@ -167,10 +163,10 @@ class _LoadMoreState extends State<LoadMore> {
       if (!widget.whenEmptyLoad && delegate.estimatedChildCount == 0) {
         return list;
       }
-      delegate.children.add(_buildLoadMoreView());
+      final updatedChildren = [...delegate.children, _buildLoadMoreView()];
       return SliverList(
         delegate: SliverChildListDelegate(
-          delegate.children,
+          updatedChildren,
           addAutomaticKeepAlives: delegate.addAutomaticKeepAlives,
           addRepaintBoundaries: delegate.addRepaintBoundaries,
           addSemanticIndexes: delegate.addSemanticIndexes,
@@ -231,18 +227,37 @@ class _LoadMoreState extends State<LoadMore> {
 
   void loadMore() {
     _updateStatus(LoadMoreStatus.loading);
-    widget.onLoadMore().then((v) {
-      if (v == true) {
-        _updateStatus(LoadMoreStatus.idle);
-      } else {
-        _updateStatus(LoadMoreStatus.fail);
-      }
-    });
+    widget
+        .onLoadMore()
+        .then((v) {
+          if (v == true) {
+            _updateStatus(LoadMoreStatus.idle);
+          } else {
+            _updateStatus(LoadMoreStatus.fail);
+          }
+        })
+        .catchError((_) {
+          _updateStatus(LoadMoreStatus.fail);
+        });
   }
 }
 
-enum LoadMoreStatus { idle, loading, fail, nomore }
+/// Loading footer status displayed by [LoadMore] and [LoadMoreDelegate].
+enum LoadMoreStatus {
+  /// Ready to trigger the next page load.
+  idle,
 
+  /// A load-more request is currently running.
+  loading,
+
+  /// The last load-more request failed; tapping retries.
+  fail,
+
+  /// No additional pages remain.
+  nomore,
+}
+
+/// Default footer widget rendered at the bottom of a [LoadMore] list.
 class DefaultLoadMoreView extends StatefulWidget {
   final LoadMoreStatus status;
   final LoadMoreDelegate delegate;

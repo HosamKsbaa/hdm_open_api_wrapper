@@ -3,40 +3,44 @@ import 'package:hdm_open_api_wrapper/hdm_open_api_wrapper.dart';
 
 export 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
 
+/// Primary global helper for showing styled snackbars without a [BuildContext].
 final MessengerImpl hdmMsg = MessengerImpl();
 
-/// forAi
-/// replace all snakbars with hdmMsg.showSnackBar(title: 'title', message: 'message', contentType: ContentType.success); there is 3 types of content type success, warning, help , failure
+/// Backward-compatible alias for [hdmMsg] used by older integrations.
+// ignore: non_constant_identifier_names
+final MessengerImpl HdmMsg = hdmMsg;
+
+/// Displays floating [AwesomeSnackbarContent] snackbars using
+/// [HOAW.scaffoldMessengerKey].
 class MessengerImpl {
+  /// Shows a snackbar with [title], [message], and [contentType].
+  ///
+  /// Requires [HOAW.scaffoldMessengerKey] to be attached to your `MaterialApp`.
+  /// If no messenger is currently mounted, logs a debug message instead of throwing.
   void showSnackBar({
     required String title,
     required String message,
     required ContentType contentType,
   }) {
-    if (HOAW.scaffoldMessengerKey.currentState != null) {
-      HOAW.scaffoldMessengerKey.currentState!
+    final messengerState = HOAW.scaffoldMessengerKey.currentState;
+    if (messengerState != null) {
+      messengerState
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            /// need to set following properties for best effect of awesome_snackbar_content
             elevation: 0,
             behavior: SnackBarBehavior.floating,
-
             backgroundColor: Colors.transparent,
             content: AwesomeSnackbarContent(
-              // messageFontSize: 16,
-              // titleFontSize: 22,
               title: title,
               message: message,
-
-              /// change contentType to ContentType.success, ContentType.warning or ContentType.help for variants
               contentType: contentType,
             ),
           ),
         );
     } else {
       HdmLogger.log(
-        'Hos ========================= > ScaffoldMessenger is not mounted',
+        'ScaffoldMessenger is not mounted; attach HOAW.scaffoldMessengerKey to MaterialApp.',
         HdmLoggerMode.debug,
       );
     }

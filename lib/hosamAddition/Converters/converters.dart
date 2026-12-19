@@ -1,24 +1,17 @@
 import 'package:intl/intl.dart';
 
+/// Common formatting helpers for currency and date/time display.
 class Converters {
+  /// Formats [number] as Kuwaiti Dinar (`د.ك.`) with one decimal place.
   static String formatCurrency(double number) {
-    // Format the number to show up to one decimal place
-    String formatted = NumberFormat.currency(
+    return NumberFormat.currency(
       locale: 'en_US',
       symbol: 'د.ك.',
       customPattern: '#,##0.0 ¤',
     ).format(number);
-
-    // // Trim trailing zeros and the decimal point if there are no decimals
-    // if (formatted.contains('.0')) {
-    //   formatted = formatted.replaceAll(RegExp(r'\.0+$'), '');
-    // } else {
-    //   formatted = formatted.replaceAll(RegExp(r'(\.\d*?[1-9])0+$'), r'\1');
-    // }
-
-    return formatted;
   }
 
+  /// Formats [dateTime] using the pattern `yyyy-MM-dd – kk:mm`.
   static String formatDateTime(DateTime dateTime) {
     return DateFormat('yyyy-MM-dd – kk:mm').format(dateTime);
   }

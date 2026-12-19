@@ -1,49 +1,42 @@
 import '../HttpReqstats/error_logic.dart';
 
-/// A simple sound controller class for managing app sounds
+/// Lightweight singleton sound controller placeholder for app feedback effects.
 class SoundsController {
   static final SoundsController _instance = SoundsController._internal();
 
-  factory SoundsController() {
-    return _instance;
-  }
+  /// Returns the shared [SoundsController] singleton instance.
+  factory SoundsController() => _instance;
 
   SoundsController._internal();
 
   bool _soundEnabled = true;
 
-  /// Get whether sound is enabled
+  /// Whether sound effects are currently enabled.
   bool get isSoundEnabled => _soundEnabled;
 
-  /// Enable or disable sound
+  /// Enables or disables sound playback.
   void setSoundEnabled(bool enabled) {
     _soundEnabled = enabled;
   }
 
-  /// Play a sound (placeholder - implement with actual sound package)
+  /// Logs playback of [soundName] when [isSoundEnabled] is `true`.
+  ///
+  /// Replace this body or wrap with an audio plugin (e.g. `audioplayers`) in
+  /// host applications that need actual sound output.
   Future<void> playSound(String soundName) async {
     if (!_soundEnabled) return;
-
-    // Implement actual sound playing logic
-    // Example: await AudioPlayer().play(AssetSource('sounds/$soundName.mp3'));
     HdmLogger.log('Playing sound: $soundName', HdmLoggerMode.debug);
   }
 
-  /// Play success sound
-  Future<void> playSuccess() async {
-    await playSound('success');
-  }
+  /// Plays the `success` feedback sound.
+  Future<void> playSuccess() => playSound('success');
 
-  /// Play error sound
-  Future<void> playError() async {
-    await playSound('error');
-  }
+  /// Plays the `error` feedback sound.
+  Future<void> playError() => playSound('error');
 
-  /// Play notification sound
-  Future<void> playNotification() async {
-    await playSound('notification');
-  }
+  /// Plays the `notification` feedback sound.
+  Future<void> playNotification() => playSound('notification');
 }
 
-/// Global instance for easy access
+/// Global singleton instance of [SoundsController].
 final SoundsController soundsController = SoundsController();

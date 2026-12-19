@@ -1,14 +1,28 @@
 import 'dart:async';
+import 'package:data_table_2/data_table_2.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:data_table_2/data_table_2.dart';
 
-enum ApiDataTableViewMode { table, card }
+import '../error_logic.dart';
 
+/// Display mode for [ApiDataTable].
+enum ApiDataTableViewMode {
+  /// Renders rows using `DataTable2`.
+  table,
+
+  /// Renders items using `ListView.separated` and `listCardBuilder`.
+  card,
+}
+
+/// Column definition extending [DataColumn2] with optional inline search support.
 class ApiDataColumn extends DataColumn2 {
+  /// Callback fired when the column search input changes.
   final void Function(String)? onSearch;
+
+  /// Placeholder hint displayed inside the column search field.
   final String? searchHint;
 
+  /// Creates an [ApiDataColumn].
   const ApiDataColumn({
     required super.label,
     super.tooltip,
@@ -21,6 +35,8 @@ class ApiDataColumn extends DataColumn2 {
   });
 }
 
+/// Paginated, locally sortable and filterable data widget supporting both
+/// table (`DataTable2`) and card layouts.
 class ApiDataTable<TResponse, TItem> extends StatefulWidget {
   final List<DataColumn> columns;
   final DataRow Function(TItem item) rowBuilder;
@@ -138,7 +154,6 @@ class ApiDataTableState<TResponse, TItem>
     setState(() {
       _filteredData = _data.where(queryHandler).toList();
       _isLocalFiltered = true;
-
     });
   }
 
@@ -146,7 +161,6 @@ class ApiDataTableState<TResponse, TItem>
     setState(() {
       _isLocalFiltered = false;
       _filteredData = [];
-
     });
   }
 
@@ -179,7 +193,7 @@ class ApiDataTableState<TResponse, TItem>
         _pageNumber,
         widget.pageSize,
       );
-      final newItems = widget.extractTheList(response);
+      final newItems = List<TItem>.from(widget.extractTheList(response));
 
       if (!mounted) return;
 
@@ -199,24 +213,28 @@ class ApiDataTableState<TResponse, TItem>
           _showNoMoreDataText = true;
           if (widget.noMoreDataDuration != null) {
             _noMoreDataTimer?.cancel();
-            _noMoreDataTimer = Timer(Duration(seconds: widget.noMoreDataDuration!), () {
-              if (mounted) {
-                setState(() {
-                  _showNoMoreDataText = false;
-                });
-              }
-            });
+            _noMoreDataTimer = Timer(
+              Duration(seconds: widget.noMoreDataDuration!),
+              () {
+                if (mounted) {
+                  setState(() {
+                    _showNoMoreDataText = false;
+                  });
+                }
+              },
+            );
           }
         } else {
           _pageNumber++;
         }
       });
-    } catch (e) {
+    } catch (e, stackTrace) {
+      HdmLogger.log(e.toString(), HdmLoggerMode.error, stackTrace);
       if (mounted) {
         setState(() {
           _isInitialLoading = false;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(
             content: Text(
               widget.errorText ?? 'حدث خطأ أثناء تحميل البيانات',

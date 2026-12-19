@@ -1,0 +1,7 @@
+.fvm/
+.fvmrc
+.vscode/
+temp.md
+build/
+.dart_tool/
+pubspec.lock

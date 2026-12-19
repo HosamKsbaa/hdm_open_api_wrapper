@@ -1,26 +1,28 @@
 import 'package:flutter/material.dart';
+
 import '../base.dart';
 import '../error_logic.dart';
 import '../http_stats.dart';
 
-/// A StatelessWidget that handles API requests and displays different states (idle, loading, success, error, empty success).
+/// Compact inline loader for embedding an API-driven widget inside an existing
+/// screen without taking over the full page background.
 class ApiSingleWidget<ResponseObj> extends StatelessWidget {
-  /// Function to make the API request.
+  /// Executes the API request for this widget section.
   final Future<ResponseObj> Function() requestFunction;
 
-  /// State management for HTTP requests.
+  /// State controller tracking the HTTP request lifecycle.
   final HDMHttpRequestsStates<ResponseObj> httpRequestsStates;
 
-  /// Widget builder for success state.
+  /// Builder invoked with the resolved [ResponseObj] on success.
   final Widget Function(BuildContext context, ResponseObj response) child;
 
-  /// Fake data to be used for skeleton loading.
+  /// Optional placeholder object rendered with `Skeletonizer` while loading.
   final ResponseObj? fakeData;
 
-  /// Optional widget to show when the API request is in an idle or initial loading state.
+  /// Optional custom widget rendered while loading (cannot be combined with [fakeData]).
   final Widget? idleWidget;
 
-  /// Creates an instance of ApiSinglePageSmall.
+  /// Creates an [ApiSingleWidget] loader.
   ApiSingleWidget({
     super.key,
     required this.requestFunction,
@@ -39,11 +41,11 @@ class ApiSingleWidget<ResponseObj> extends StatelessWidget {
   Widget build(BuildContext context) {
     if (ResponseObj == dynamic) {
       HdmLogger.log(
-        "Warning: ApiSingleWidget ResponseObj is dynamic",
+        'Warning: ApiSingleWidget ResponseObj is dynamic',
         HdmLoggerMode.warning,
       );
     }
-    return ApiBase(
+    return ApiBase<ResponseObj>(
       requestFunction: requestFunction,
       httpRequestsStates: httpRequestsStates,
       buildIdle: _buildIdle,
@@ -71,14 +73,14 @@ class ApiSingleWidget<ResponseObj> extends StatelessWidget {
   }
 
   Widget _buildError(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(8.0),
+    return const Padding(
+      padding: EdgeInsets.all(8.0),
       child: Column(
         children: [
-          const Center(child: Icon(Icons.error, size: 20, color: Colors.red)),
+          Center(child: Icon(Icons.error, size: 20, color: Colors.red)),
           Text(
             'حدث خطأ ما..',
-            style: const TextStyle(fontSize: 16, color: Colors.red),
+            style: TextStyle(fontSize: 16, color: Colors.red),
           ),
         ],
       ),
