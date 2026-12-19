@@ -107,6 +107,7 @@ class _ApiButtonState<T> extends State<ApiButton<T>> {
     try {
      
       T response = await widget.requestFunction();
+      if (!mounted) return;
       if (response.runtimeType != T) {
         HdmLogger.log("Warning: Runtime type mismatch. Expected $T, got ${response.runtimeType}", HdmLoggerMode.warning);
       }
@@ -127,11 +128,13 @@ class _ApiButtonState<T> extends State<ApiButton<T>> {
       }
     } on DioException catch (error, stackTrace) {
       HdmLogger.log(error.toString(), HdmLoggerMode.error, stackTrace);
+      if (!mounted) return;
       setState(() {
         states = FutureButtonState.error;
       });
     } catch (e, stackTrace) {
       HdmLogger.log(e.toString(), HdmLoggerMode.error, stackTrace);
+      if (!mounted) return;
       setState(() {
         states = FutureButtonState.error;
       });
